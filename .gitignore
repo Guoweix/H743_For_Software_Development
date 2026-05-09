@@ -5,3 +5,4 @@ root
 Image/root
 Image/bin
 Image/flash
+__pycache__/
