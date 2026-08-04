@@ -514,7 +514,7 @@ int externMain()
 
     #endif 
 
-    InitTaskID_g = taskSpawn("tEdpInit", TSK_PRI_SYS, VX_FP_TASK, 100000, Init_Task,
+    InitTaskID_g = taskSpawn("tEdpInit", TSK_PRI_SYS, VX_FP_TASK, 15 * 1024, Init_Task,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (InitTaskID_g == ERROR)
     {

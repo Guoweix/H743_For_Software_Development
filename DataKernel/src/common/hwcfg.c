@@ -1199,6 +1199,8 @@ static EP_STATUS RD_Cfg_Hw_AI(
     assert(!plgcaich_g);		    /* Hardware AI must be configed before logic AI. */
 
     iHwAiChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
+    if(!iHwAiChNum_g)
+        return EP_SUCCESS;
     if ((phwaich_g=calloc(iHwAiChNum_g, sizeof(*phwaich_g)))==NULL)
         return EP_BUF_ERR;
 
@@ -1577,6 +1579,8 @@ static EP_STATUS RD_Cfg_Lgc_AI(
     stsRet=EP_SUCCESS;
 
     iLgcAiChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0])+iVtAiChNum_g;			/* Virtual AI belongs to logic AI. */
+    if(!iLgcAiChNum_g)
+        return EP_SUCCESS;
     if ((plgcaich_g=calloc(iLgcAiChNum_g, sizeof(*plgcaich_g)))==NULL)
         return EP_BUF_ERR;
 
@@ -1765,6 +1769,8 @@ static EP_STATUS RD_Cfg_DI(
     uint8_t aucModId[MAX_ID_LEN+1];
 
     iLgcDiChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
+    if(!iLgcDiChNum_g)
+        return EP_SUCCESS;
     if ((plgcdich_g=calloc(iLgcDiChNum_g, sizeof(*plgcdich_g)))==NULL)
         return EP_BUF_ERR;
 
@@ -2019,6 +2025,8 @@ static EP_STATUS RD_Cfg_DO(
     uint8_t aucModId[MAX_ID_LEN+1];
 
     iLgcDoChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
+    if(!iLgcDoChNum_g)
+        return EP_SUCCESS;
     if ((plgcdoch_g=calloc(iLgcDoChNum_g, sizeof(*plgcdoch_g)))==NULL)
         return EP_BUF_ERR;
 
@@ -2127,6 +2135,8 @@ static EP_STATUS RD_Cfg_Hw_LED(
 
     iHwLedChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
     iLgcLedChNum_g=iHwLedChNum_g;
+    if (!iHwLedChNum_g)
+         return EP_SUCCESS;    
     if ((plgcledch_g=calloc(iLgcLedChNum_g, sizeof(*plgcledch_g)))==NULL)
         return EP_BUF_ERR;
 
@@ -2275,6 +2285,8 @@ static EP_STATUS RD_Cfg_Virtual_AI(
     assert(!plgcaich_g);
 
     iVtAiChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
+    if(!iVtAiChNum_g)
+        return EP_SUCCESS;  
     if ((pvtaich_g=calloc(iVtAiChNum_g, sizeof(*pvtaich_g)))==NULL)
         return EP_BUF_ERR;
 
@@ -2354,6 +2366,8 @@ static EP_STATUS RD_Cfg_Msu_AI(
     stsRet=EP_SUCCESS;
 
     iMsuAiChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]); 		/* 所有测量通道 */
+    if(!iMsuAiChNum_g)
+        return EP_SUCCESS;
     if ((pmsuaich_g=calloc(iMsuAiChNum_g, sizeof(*pmsuaich_g)))==NULL) 		/* 为文件配置结构分配存储空间 */
         return EP_BUF_ERR;
 
@@ -2421,6 +2435,8 @@ EP_STATUS RD_Cfg_Lgc_PI(
     uint8_t *puc;
 
     iLgcPiChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
+    if(!iLgcPiChNum_g)
+        return EP_SUCCESS;
     if ((plgcpich_g=calloc(iLgcPiChNum_g, sizeof(*plgcpich_g))) == NULL)
         return EP_BUF_ERR;
 
@@ -2514,6 +2530,8 @@ EP_STATUS RD_Cfg_Lgc_PO(
     uint8_t *puc;
 
     iLgcPoChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]);
+    if(!iLgcPoChNum_g)
+        return EP_SUCCESS;
     if ((plgcpoch_g=calloc(iLgcPoChNum_g, sizeof(*plgcpoch_g))) == NULL)
         return EP_BUF_ERR;
 
@@ -2771,6 +2789,8 @@ EP_STATUS RD_Cfg_AO(
 #endif
 
     iHwAoChNum_g=U8_TO_U16(pucCfg[1], pucCfg[0]); /* AO配置总数 */
+    if(!iHwAoChNum_g)
+        return EP_SUCCESS;
     if ((phwaoch_g=calloc(iHwAoChNum_g, sizeof(*phwaoch_g)))==NULL)
         return EP_BUF_ERR;
 

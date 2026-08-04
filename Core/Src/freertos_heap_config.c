@@ -43,6 +43,10 @@ void __wrap_free(void *ptr)
 void *__wrap_calloc(size_t nmemb, size_t size)
 {
     size_t total = nmemb * size;
+    if (total == 0) {
+        return (void *)0xE000EDF0; /* 避免 malloc(0) 返回 NULL，模仿 calloc 行为 */
+    }
+
     void *p = pvPortMalloc(total);
     if (p != NULL) {
         memset(p, 0, total);

@@ -36,7 +36,7 @@ INCLUDE: logmsg.h
 /* defines */
 
 #define LOG_BUF_NUM     64				/* The number of LOG. */
-#define LOG_FILE_BUF_SIZE   150000L  					/* The size of the buffer for LOG file, now is 150000 Bytes, the old is 500000. */
+#define LOG_FILE_BUF_SIZE   15000L  					/* The size of the buffer for LOG file, now is 150000 Bytes, the old is 500000. */
 #define LOG_MAX_LOG_NUM   1000      /*日志文件记录最大日志个数，包括2种类型  */
 #define LOG_MAX_EX_LOG_NUM   100    /*日志文件记录的最大特殊日志个数  */
 #define LOG_MAX_GN_LOG_NUM     (LOG_MAX_LOG_NUM-LOG_MAX_EX_LOG_NUM)     /*日志文件记录允许的普通日志个数  */
