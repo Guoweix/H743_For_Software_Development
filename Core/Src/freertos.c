@@ -175,7 +175,8 @@ void StartDefaultTask(void *argument)
     /* Verification failed: toggle LED once and stop */
     HAL_GPIO_TogglePin(GPIOH, GPIO_PIN_7);
   }
-  externMain();
+  (void)externMain();
+  osThreadExit();
 
   /* USER CODE END StartDefaultTask */
 }
