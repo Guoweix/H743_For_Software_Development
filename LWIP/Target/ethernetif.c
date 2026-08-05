@@ -98,7 +98,10 @@ typedef struct
 } RxBuff_t;
 
 /* Memory Pool Declaration */
-#define ETH_RX_BUFFER_CNT             12U
+#define ETH_RX_BUFFER_CNT             (ETH_RX_DESC_CNT * 2U)
+#if (ETH_RX_BUFFER_CNT < ETH_RX_DESC_CNT) || (ETH_RX_BUFFER_CNT > (ETH_RX_DESC_CNT * 2U))
+#error "ETH_RX_BUFFER_CNT must be between ETH_RX_DESC_CNT and 2 * ETH_RX_DESC_CNT"
+#endif
 LWIP_MEMPOOL_DECLARE(RX_POOL, ETH_RX_BUFFER_CNT, sizeof(RxBuff_t), "Zero-copy RX PBUF pool");
 
 /* Variable Definitions */

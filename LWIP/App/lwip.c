@@ -48,6 +48,8 @@ ip4_addr_t gw;
 uint8_t IP_ADDRESS[4];
 uint8_t NETMASK_ADDRESS[4];
 uint8_t GATEWAY_ADDRESS[4];
+unsigned char lwip_ram_heap[LWIP_RAM_HEAP_SIZE]
+  __attribute__((section(".LwipHeapSection"), aligned(32)));
 /* USER CODE BEGIN OS_THREAD_ATTR_CMSIS_RTOS_V2 */
 #define INTERFACE_THREAD_STACK_SIZE ( 4096 )
 osThreadAttr_t attributes;

@@ -387,9 +387,9 @@ IEC_SMV_9_1_CFG *GetSmvChn(uint8_t* addr, uint16_t appID);
 #define FT3_GRD_MAX_CHN_NUM 22
 
 
-/* 允许最多通道数,无内存问题 */
+/* H743裁剪配置允许的最大采样通道数 */
 
-#define MAXCHNELS 96
+#define MAXCHNELS 90
 
 /* 最多采样通道数
  * 最多1路A/D采样, 最多24通道: 1~24(0)
@@ -1530,4 +1530,3 @@ extern void fpgaCalcInsertPos(uint32_t ulOrgPointNum, uint32_t ulInsertPointNum,
 extern BOOL GetBayDesByAsduNo(int nAsduNo, char *pDesc);
 
 #endif
-

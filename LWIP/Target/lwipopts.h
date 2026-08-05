@@ -53,8 +53,10 @@
 #define MEM_ALIGNMENT 4
 /*----- Default Value for MEM_SIZE: 1600 ---*/
 #define MEM_SIZE 14336
-/*----- Default Value for H7 devices: 0x30004000 -----*/
-#define LWIP_RAM_HEAP_POINTER 0x30004000
+/* Keep the lwIP heap visible to the linker so it cannot overlap other D2 data. */
+#define LWIP_RAM_HEAP_SIZE (MEM_SIZE + 32U)
+extern unsigned char lwip_ram_heap[LWIP_RAM_HEAP_SIZE];
+#define LWIP_RAM_HEAP_POINTER ((void *)lwip_ram_heap)
 /*----- Value supported for H7 devices: 1 -----*/
 #define LWIP_SUPPORT_CUSTOM_PBUF 1
 /*----- Value in opt.h for LWIP_ETHERNET: LWIP_ARP || PPPOE_SUPPORT -*/

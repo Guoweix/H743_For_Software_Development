@@ -226,7 +226,20 @@ SECTIONS
     *(.TxDecripSection)
     . = ABSOLUTE(0x30000200);
     *(.Rx_PoolSection)
+    __lwip_rx_pool_end = .;
   } >RAM_D2
+
+  .lwip_heap 0x30004000 (NOLOAD) :
+  {
+    . = ALIGN(32);
+    __lwip_heap_start = .;
+    KEEP(*(.LwipHeapSection))
+    . = ALIGN(32);
+    __lwip_heap_end = .;
+  } >RAM_D2
+
+  ASSERT(__lwip_rx_pool_end <= __lwip_heap_start,
+         "RAM_D2 overflow: Ethernet RX pool overlaps the lwIP heap")
 
   .bss_ram2 (NOLOAD) : ALIGN(4)
   {
@@ -235,6 +248,9 @@ SECTIONS
     . = ALIGN(4);
     __bss_ram2_end = .;
   } >RAM_D2
+
+  ASSERT(__bss_ram2_start >= __lwip_heap_end,
+         "RAM_D2 overlap: application BSS overlaps the lwIP heap")
 
   /* ---- RAM_D3 (64KB): more large BSS items ---- */
 
