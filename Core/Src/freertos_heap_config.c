@@ -30,6 +30,10 @@ extern void  __real_free(void *ptr);
 extern void *__real_calloc(size_t nmemb, size_t size);
 extern void *__real_realloc(void *ptr, size_t size);
 
+/* Non-NULL token for zero-sized calloc requests; never pass it to heap_4. */
+static uint8_t zero_size_calloc_token
+    __attribute__((aligned(portBYTE_ALIGNMENT)));
+
 void *__wrap_malloc(size_t size)
 {
     return pvPortMalloc(size);
@@ -37,6 +41,10 @@ void *__wrap_malloc(size_t size)
 
 void __wrap_free(void *ptr)
 {
+    if ((ptr == NULL) || (ptr == &zero_size_calloc_token)) {
+        return;
+    }
+
     vPortFree(ptr);
 }
 
@@ -44,7 +52,7 @@ void *__wrap_calloc(size_t nmemb, size_t size)
 {
     size_t total = nmemb * size;
     if (total == 0) {
-        return (void *)0xE000EDF0; /* 避免 malloc(0) 返回 NULL，模仿 calloc 行为 */
+        return &zero_size_calloc_token;
     }
 
     void *p = pvPortMalloc(total);
@@ -63,7 +71,7 @@ void *__wrap_calloc(size_t nmemb, size_t size)
  */
 void *__wrap_realloc(void *ptr, size_t size)
 {
-    if (ptr == NULL) {
+    if ((ptr == NULL) || (ptr == &zero_size_calloc_token)) {
         return pvPortMalloc(size);
     }
     if (size == 0) {

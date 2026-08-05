@@ -86,7 +86,9 @@ static EP_CLOCK_HIGH_BENCH  clkBench; /*2013-5-25�� ZY */
 BOOL unTrustSysTime=0;
 int32_t epstatus;
 int RegBaseAddr = 0;
+#if !MEMORY_TRIM_ENABLED
 RUNTIMETAG RunTimeTag;
+#endif
 
 //uint32_t ulSysUs;		/* ϵͳusʱ�� */
 uint64_t ulAdjustUs;
@@ -1879,7 +1881,35 @@ void AddRunTimeTag(
     u_int8_t *pProgramPoint		/* ����� */
 )
 {
-    return ;
+#if !MEMORY_TRIM_ENABLED
+    strcpy((char *)RunTimeTag.TimeTag[RunTimeTag.uCounter].ProgramPoint,
+           (char *)pProgramPoint);
+    RunTimeTag.TimeTag[RunTimeTag.uCounter].TimePoint=TM_Get_usCnt();
+    if(RunTimeTag.uCounter == 0)
+    {
+        RunTimeTag.TimeTag[RunTimeTag.uCounter].DifTime=0;
+    }
+    else
+    {
+        RunTimeTag.TimeTag[RunTimeTag.uCounter].DifTime=
+            RunTimeTag.TimeTag[RunTimeTag.uCounter].TimePoint-
+            RunTimeTag.TimeTag[RunTimeTag.uCounter-1].TimePoint;
+    }
+    RunTimeTag.TimeTag[RunTimeTag.uCounter].TotalTime=
+        RunTimeTag.TimeTag[RunTimeTag.uCounter].TimePoint-
+        RunTimeTag.TimeTag[0].TimePoint;
+
+    if(RunTimeTag.uCounter == (MAXTIMETAGNUM-1))
+    {
+        RunTimeTag.uCounter=0;
+    }
+    else
+    {
+        RunTimeTag.uCounter++;
+    }
+#else
+    (void)pProgramPoint;
+#endif
 }
 // {
 //     strcpy((char *)RunTimeTag.TimeTag[RunTimeTag.uCounter].ProgramPoint, pProgramPoint);
@@ -1912,6 +1942,7 @@ void AddRunTimeTag(
  */
 void showTimePoint(void)
 {
+#if !MEMORY_TRIM_ENABLED
     int i;
 
     LOG_Dbg_Msg("ִ��ʱ������: %d\n",
@@ -1921,6 +1952,7 @@ void showTimePoint(void)
     {
         LOG_Dbg_Msg("%s: %dus %dus.\n", (int)RunTimeTag.TimeTag[i].ProgramPoint, RunTimeTag.TimeTag[i].TotalTime,RunTimeTag.TimeTag[i].DifTime, 0, 0, 0);
     }
+#endif
 }
 
 /* ��ȡϵͳʱ��pdttmBgn��pdttmEnd֮���ʱ���,��΢��Ϊ��λ����

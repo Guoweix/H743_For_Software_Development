@@ -139,7 +139,9 @@ typedef struct
 
 /* globals */
 
+#if !MEMORY_TRIM_ENABLED
 extern RUNTIMETAG RunTimeTag;
+#endif
 extern uint8_t ucHmiTmQflag; /* HMI设置品质 */
 
 /* global functions */

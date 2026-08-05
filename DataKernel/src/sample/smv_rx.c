@@ -65,7 +65,11 @@ INCLUDES: smv_rx.h
 SMVINFO sSmvInfo;
 SMV_CC_INFO sSmvCCInfo;
 SMVDATA sSmvData[SMV_9_1_CHANNUM];
+#if !MEMORY_TRIM_ENABLED
 SMV_92_STRUCT SmvStruct[SMV_9_1_CHANNUM];
+#else
+SMV_92_STRUCT *SmvStruct;
+#endif
 
 /* 改为与中断缓冲一致 */
 /*INT32 send_data[MAXQSIZESAMPDATA+1][MAXCHNELS];
@@ -1873,7 +1877,9 @@ static int smvQueueCallback_type22(UINT8 port, UINT8 *ptr, uint32_t revSubLen, i
  */
 BOOL GetSampDataInit (void)
 {
+#if MEMORY_TRIM_ENABLED
     return FALSE;
+#else
     int i;
     uint8_t  innerSrc[6]= {0x01,0x0C,0xCD,0x01,0x01,0xFF};   /* MUL_SRC:后的MAC地址*/
     uint8_t optWattSrc[6] = {0x01, 0x0C, 0xCD, 0x01, 0xFF, 0xFF};  /* 光功率报文地址 */
@@ -2005,6 +2011,7 @@ BOOL GetSampDataInit (void)
     }
 
     return FALSE;
+#endif
 }
 
 /* 获取物理通道对应smv配置通道.
@@ -2809,4 +2816,3 @@ BOOL RD_Get_DelayOverFlow (void *pvLgcAiHnd, int *pSmvAdsuNo, int *pMuDelay)
     }
     return FALSE;
 }
-

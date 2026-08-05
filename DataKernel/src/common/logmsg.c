@@ -53,9 +53,11 @@ typedef struct
 
 /* locals */
 
+#if !MEMORY_TRIM_ENABLED
 static SEM_ID semWrLog_g;				/* sem for LOG */
 static LOG_BUF alogBuf_g[LOG_BUF_NUM] __attribute__((section(".bss_dtcm")));							/* Buffer for LOG. */
 static int iBufUsed_g;						/* The number of LOG that can be used. */
+#endif
 
 static int iWrLogFd_g=-1;							/* 日志文件的句柄 */
 static int iMaxLogNum_g;				/* 允许的最大日志总数 */
@@ -189,6 +191,7 @@ void LOG_Assert(char *strDef, char *strFilename, int nline, uint16_t unOpFlag)
 */
 EP_STATUS LOG_Init(void)
 {
+#if !MEMORY_TRIM_ENABLED
     STATUS vxsts;
 
     iMaxLogNum_g = LOG_MAX_LOG_NUM;
@@ -278,6 +281,21 @@ EP_STATUS LOG_Init(void)
     bLogWriteTaskStartFlag_g = TRUE;
 
     return EP_SUCCESS;
+#else
+    /* Keep public state deterministic while omitting the legacy file layer. */
+    LOG_dtLastWdRebootTime_g.unYear = 2000;
+    LOG_dtLastWdRebootTime_g.ucMonth = 1;
+    LOG_dtLastWdRebootTime_g.ucDate = 1;
+    LOG_dtLastWdRebootTime_g.ucHour = 0;
+    LOG_dtLastWdRebootTime_g.ucMinute = 0;
+    LOG_dtLastWdRebootTime_g.ucSec = 0;
+    LOG_dtLastWdRebootTime_g.unMSEL = 0;
+    LOG_dtLastWdRebootTime_g.unMicroSec = 0;
+
+    bBootFq_g = FALSE;
+    bLogWriteTaskStartFlag_g = FALSE;
+    return EP_SUCCESS;
+#endif
 }
 
 /* 记录系统日志
@@ -291,6 +309,7 @@ EP_STATUS LOG_Init(void)
  */
 void LOG_Write(uint16_t unLvl, const uint8_t *strMsg, const EP_DATE_TIME *pdttm)
 {
+#if !MEMORY_TRIM_ENABLED
     int iLockKey;
     static int iBufWrPos;
     LOG_BUF *plog;
@@ -333,6 +352,11 @@ void LOG_Write(uint16_t unLvl, const uint8_t *strMsg, const EP_DATE_TIME *pdttm)
         // else
         //     intUnlock(iLockKey);		/* 若缓冲满, 则丢掉日志 */
     }
+#else
+    (void)unLvl;
+    (void)strMsg;
+    (void)pdttm;
+#endif
 }
 
 /***********************************************************************
@@ -583,6 +607,7 @@ static int LOG_Wr_File(
 */
 BOOL GetLogTaskStatus()
 {
+#if !MEMORY_TRIM_ENABLED
     static  char  strTaskStatus[128];
     if(taskIdVerify(nLogWriteTaskID_g)==ERROR)
     {
@@ -607,6 +632,9 @@ BOOL GetLogTaskStatus()
     {
         return   TRUE;
     }
+#else
+    return TRUE;
+#endif
 }
 
 /***********************************************************************
@@ -861,6 +889,7 @@ void LOG_CloseLog()
   　　　相同关键字的特殊日志可以被重复写入，覆盖掉以前的日志条目  */
 void  LOG_ExtraItemWrite(const uint8_t *strItemKey, const uint8_t  *strItemContent)
 {
+#if !MEMORY_TRIM_ENABLED
     uint8_t aucRec[128];
     int  i;
     if((!strItemKey)||(!strItemContent))
@@ -880,6 +909,10 @@ void  LOG_ExtraItemWrite(const uint8_t *strItemKey, const uint8_t  *strItemConte
 
     LOG_Write(LOG_EXTRA, aucRec, NULL);
 
+#else
+    (void)strItemKey;
+    (void)strItemContent;
+#endif
 }
 
 

@@ -358,7 +358,11 @@ typedef struct
 /* globals */
 
 extern SMVDATA sSmvData[SMV_9_1_CHANNUM];
+#if !MEMORY_TRIM_ENABLED
 extern SMV_92_STRUCT SmvStruct[SMV_9_1_CHANNUM];
+#else
+extern SMV_92_STRUCT *SmvStruct;
+#endif
 extern SMV_CC_INFO sSmvCCInfo;
 
 /* 改为与中断缓冲一致 */
@@ -438,4 +442,3 @@ EP_STATUS  SMV_Get_Vt_SV_Term_Sts(SMV_TOTAL_VT_SV_TERM_STS   *pRtTotalSts);
 #endif
 
 #endif
-

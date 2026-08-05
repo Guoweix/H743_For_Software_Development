@@ -53,6 +53,7 @@ typedef struct VxMsgQ* MSG_Q_ID;
 
 /* includes */
 #include "vxWorks.h"
+#include "memory_profile.h"
 
 #define EP_SYS_SW_VER "3.67d.g-38"
 
