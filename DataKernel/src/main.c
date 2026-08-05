@@ -521,12 +521,6 @@ int externMain()
         printf("Init task failure.\n");
     }
 
-    /* externMain is entered from defaultTask; finish by exiting current thread. */
-    if (taskIdSelf() != 0)
-    {
-        (void)taskDelete(0);
-    }
-
     return 0;
 
 }
@@ -742,7 +736,9 @@ int Init_Task(int arg1, int arg2, int arg3, int arg4, int arg5,
      */
     ER_InitAlertFunc();		/* 初�?�化呼唤功能 */
 
+#if !MEMORY_TRIM_ENABLED
     RunTimeTag.uCounter = 0;		/* 程序执�?�点计数 */
+#endif
 
     AddRunTimeTag("Init task begins");
     ulBeginTime = TM_Get_usCnt();	/* 记录开始运行时间点 */
