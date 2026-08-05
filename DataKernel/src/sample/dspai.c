@@ -71,6 +71,11 @@ INCLUDE: dspai.h
 #define DSP_CALC_AI_CH (8*RD_DSP_AI_CH)
 #define DSP_MSU_AI_CH (8*RD_DSP_AI_CH)
 
+static u_int uiDspLgcCfgCapacity_g = DSP_LGC_AI_CH;
+static u_int uiDspCalcCfgCapacity_g = DSP_CALC_AI_CH;
+static u_int uiDspDcCfgCapacity_g = DSP_MSU_AI_CH;
+static u_int uiDspMsuCfgCapacity_g = DSP_MSU_AI_CH;
+
 /* globals */
 
 DSP_LGC_AI_CFG *pdspl_cfg_g;
@@ -828,7 +833,12 @@ EP_STATUS RD_Init_AI_Db(void)
 
     /*初始化光纵通道状态DB和MOD信息，2007-3-28  */
 
-#if defined(EDP_01_02_BUILD) || defined(EDP03_BUILD)
+    aimodDsp_g.pOptChStsDbBgn=NULL;
+    aimodExt_g.pOptChStsDbBgn=NULL;
+    aimodDsp_g.pOptChStsDbWork=NULL;
+    aimodExt_g.pOptChStsDbWork=NULL;
+
+#if (defined(EDP_01_02_BUILD) || defined(EDP03_BUILD)) && !MEMORY_TRIM_ENABLED
     optstsdb_g.uiTotalCh=2;/*主和扩展机箱不分配，光纵1，光纵2每各采样点各分配一个标志  2006-2-10*/
     optstsdb_g.ulBufLen=((uint32_t)uiAiRate_g/uiPwrFreq_g)*optstsdb_g.uiTotalCh*
                         (g_RdBufCyc+1);
@@ -837,28 +847,26 @@ EP_STATUS RD_Init_AI_Db(void)
     if ((optstsdb_g.pBufBgn=calloc(optstsdb_g.ulBufLen, sizeof(OPT_CH_STS)))==NULL)
         return EP_BUF_ERR;
     optstsdb_g.pBufEnd=optstsdb_g.pBufBgn+optstsdb_g.ulBufLen;
-#endif
 
-    aimodDsp_g.pOptChStsDbBgn=NULL;
-    aimodExt_g.pOptChStsDbBgn=NULL;
-#if defined(EDP_01_02_BUILD) || defined(EDP03_BUILD)
     aimodOpt_g[0].pOptChStsDbBgn=optstsdb_g.pBufBgn;
     aimodOpt_g[1].pOptChStsDbBgn=optstsdb_g.pBufBgn+1;
 
     aimodOpt_g[0].pOptChStsDbEnd = aimodOpt_g[0].pOptChStsDbBgn+optstsdb_g.ulBufLen;
     aimodOpt_g[1].pOptChStsDbEnd = aimodOpt_g[1].pOptChStsDbBgn+optstsdb_g.ulBufLen;
+    aimodOpt_g[0].pOptChStsDbWork=aimodOpt_g[0].pOptChStsDbBgn+optstsdb_g.ulBufLen-optstsdb_g.uiTotalCh;
+    aimodOpt_g[1].pOptChStsDbWork=aimodOpt_g[1].pOptChStsDbBgn+optstsdb_g.ulBufLen-optstsdb_g.uiTotalCh;
+#else
+    memset(&optstsdb_g, 0, sizeof(optstsdb_g));
+    aimodOpt_g[0].pOptChStsDbBgn=NULL;
+    aimodOpt_g[1].pOptChStsDbBgn=NULL;
+    aimodOpt_g[0].pOptChStsDbWork=NULL;
+    aimodOpt_g[1].pOptChStsDbWork=NULL;
+    aimodOpt_g[0].pOptChStsDbEnd=NULL;
+    aimodOpt_g[1].pOptChStsDbEnd=NULL;
 #endif
 
     aimodPole_g.pOptChStsDbBgn=NULL;
     aimodHdl_g.pOptChStsDbBgn=NULL;
-
-    aimodDsp_g.pOptChStsDbWork=NULL;
-    aimodExt_g.pOptChStsDbWork=NULL;
-#if defined(EDP_01_02_BUILD) || defined(EDP03_BUILD)
-    aimodOpt_g[0].pOptChStsDbWork=aimodOpt_g[0].pOptChStsDbBgn+optstsdb_g.ulBufLen-optstsdb_g.uiTotalCh;
-    aimodOpt_g[1].pOptChStsDbWork=aimodOpt_g[1].pOptChStsDbBgn+optstsdb_g.ulBufLen-optstsdb_g.uiTotalCh;
-#endif
-
     aimodPole_g.pOptChStsDbWork=NULL;
     aimodHdl_g.pOptChStsDbWork=NULL;
 
@@ -1552,53 +1560,79 @@ static EP_STATUS RD_Init_Dsp_Cfg(void)
 
     stsRet=EP_SUCCESS;
 
-    if ((pdspl_cfg_g=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_g)))==NULL)			/* 以下是DSP计算项目空间分配 */
+#if MEMORY_TRIM_ENABLED
+    uiDspLgcCfgCapacity_g = 2U * ((u_int)iLgcAiChNum_g + (u_int)iMsuAiChNum_g);
+    uiDspCalcCfgCapacity_g = 2U * (u_int)iLgcAiChNum_g;
+    uiDspDcCfgCapacity_g = (u_int)iLgcAiChNum_g;
+
+    if (uiDspLgcCfgCapacity_g == 0U)
+        uiDspLgcCfgCapacity_g = 1U;
+    if (uiDspCalcCfgCapacity_g == 0U)
+        uiDspCalcCfgCapacity_g = 1U;
+    if (uiDspDcCfgCapacity_g == 0U)
+        uiDspDcCfgCapacity_g = 1U;
+#else
+    uiDspLgcCfgCapacity_g = DSP_LGC_AI_CH;
+    uiDspCalcCfgCapacity_g = DSP_CALC_AI_CH;
+    uiDspDcCfgCapacity_g = DSP_MSU_AI_CH;
+#endif
+
+    assert(uiDspLgcCfgCapacity_g <= DSP_LGC_AI_CH);
+    assert(uiDspCalcCfgCapacity_g <= DSP_CALC_AI_CH);
+    assert(uiDspDcCfgCapacity_g <= DSP_MSU_AI_CH);
+
+    if ((pdspl_cfg_g=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_g)))==NULL)			/* 以下是DSP计算项目空间分配 */
         return EP_BUF_ERR;
-    if ((pdspc_cfg_g=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_g)))==NULL)
+    if ((pdspc_cfg_g=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_g)))==NULL)
         return EP_BUF_ERR;
 
-    if ((pdspl_cfg_ext_g=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_ext_g)))==NULL)
+    if ((pdspl_cfg_ext_g=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_ext_g)))==NULL)
         return EP_BUF_ERR;
-    if ((pdspc_cfg_ext_g=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_ext_g)))==NULL)
+    if ((pdspc_cfg_ext_g=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_ext_g)))==NULL)
         return EP_BUF_ERR;
 
     /* for excite */
-    if ((pdspl_cfg_redun_g=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_redun_g)))==NULL)
+    if ((pdspl_cfg_redun_g=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_redun_g)))==NULL)
         return EP_BUF_ERR;
-    if ((pdspc_cfg_redun_g=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_redun_g)))==NULL)
+    if ((pdspc_cfg_redun_g=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_redun_g)))==NULL)
         return EP_BUF_ERR;
 
     /* 为光纵添加 */
-    if ((pdspl_cfg_Opt_g[0]=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_Opt_g[0])))==NULL)
+    if ((pdspl_cfg_Opt_g[0]=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_Opt_g[0])))==NULL)
         return EP_BUF_ERR;
-    if ((pdspc_cfg_Opt_g[0]=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_Opt_g[0])))==NULL)
+    if ((pdspc_cfg_Opt_g[0]=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_Opt_g[0])))==NULL)
         return EP_BUF_ERR;
 
-    if ((pdspl_cfg_Opt_g[1]=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_Opt_g[1])))==NULL)
+    if ((pdspl_cfg_Opt_g[1]=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_Opt_g[1])))==NULL)
         return EP_BUF_ERR;
-    if ((pdspc_cfg_Opt_g[1]=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_Opt_g[1])))==NULL)
+    if ((pdspc_cfg_Opt_g[1]=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_Opt_g[1])))==NULL)
         return EP_BUF_ERR;
 
     /*为同杆并架添加 */
-    if ((pdspl_cfg_Pole_g=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_Pole_g)))==NULL)
+    if ((pdspl_cfg_Pole_g=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_Pole_g)))==NULL)
         return EP_BUF_ERR;
-    if ((pdspc_cfg_Pole_g=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_Pole_g)))==NULL)
+    if ((pdspc_cfg_Pole_g=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_Pole_g)))==NULL)
         return EP_BUF_ERR;
-    /*为智能操作箱添加 */
-    if ((pdspl_cfg_Hdl_g=calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_Hdl_g)))==NULL)
+    /* 精简模式完全关闭智能操作箱的DSP配置数组。 */
+#if MEMORY_TRIM_ENABLED
+    pdspl_cfg_Hdl_g = NULL;
+    pdspc_cfg_Hdl_g = NULL;
+#else
+    if ((pdspl_cfg_Hdl_g=calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_Hdl_g)))==NULL)
         return EP_BUF_ERR;
-    if ((pdspc_cfg_Hdl_g=calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_Hdl_g)))==NULL)
+    if ((pdspc_cfg_Hdl_g=calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_Hdl_g)))==NULL)
         return EP_BUF_ERR;
+#endif
     for (i=0; i<MAX_VT_BOX_COUNT; i++)
     {
         /* 分配存储空间 */
-        if ((pdspl_cfg_Virt_g[i] = calloc(DSP_LGC_AI_CH, sizeof(*pdspl_cfg_Virt_g[i]))) == NULL)
+        if ((pdspl_cfg_Virt_g[i] = calloc(uiDspLgcCfgCapacity_g, sizeof(*pdspl_cfg_Virt_g[i]))) == NULL)
             return EP_BUF_ERR;
-        if ((pdspc_cfg_Virt_g[i] = calloc(DSP_CALC_AI_CH, sizeof(*pdspc_cfg_Virt_g[i]))) == NULL)
+        if ((pdspc_cfg_Virt_g[i] = calloc(uiDspCalcCfgCapacity_g, sizeof(*pdspc_cfg_Virt_g[i]))) == NULL)
             return EP_BUF_ERR;
     }
 
-    if ((pdspl_dc_cfg_g=calloc(DSP_MSU_AI_CH, sizeof(*pdspl_dc_cfg_g))) == NULL)
+    if ((pdspl_dc_cfg_g=calloc(uiDspDcCfgCapacity_g, sizeof(*pdspl_dc_cfg_g))) == NULL)
     {
         /* DC processing structure. */
         return EP_BUF_ERR;
@@ -1709,10 +1743,23 @@ static EP_STATUS RD_Init_Dsp_Msu_Cfg(void)
     RD_MSU_AI_CH *pch; 			/* 测量有关文件配置结构 */
 
     stsRet=EP_SUCCESS;
-    if ((pdspm_cfg_g=calloc(DSP_MSU_AI_CH, sizeof(*pdspm_cfg_g)))==NULL) 		/*测量计算结构内存分配 */
+#if MEMORY_TRIM_ENABLED
+    uiDspMsuCfgCapacity_g = (u_int)iMsuAiChNum_g;
+    if (uiDspMsuCfgCapacity_g == 0U)
+        uiDspMsuCfgCapacity_g = 1U;
+#else
+    uiDspMsuCfgCapacity_g = DSP_MSU_AI_CH;
+#endif
+    assert(uiDspMsuCfgCapacity_g <= DSP_MSU_AI_CH);
+
+    if ((pdspm_cfg_g=calloc(uiDspMsuCfgCapacity_g, sizeof(*pdspm_cfg_g)))==NULL) 		/*测量计算结构内存分配 */
         return EP_BUF_ERR;
 
+#if MEMORY_TRIM_ENABLED
+    msucaidb_g.uiTotalCh = uiDspMsuCfgCapacity_g;
+#else
     msucaidb_g.uiTotalCh = DSP_MSU_AI_CH;			/* 测量计算结果存储空间赋值 */
+#endif
     /* msucaidb_g.ulBufLen = ((uint32_t)uiAiRate_g/uiPwrFreq_g)*msucaidb_g.uiTotalCh; */
     msucaidb_g.ulBufLen = (uint32_t)msucaidb_g.uiTotalCh;
     msucaidb_g.uiChBytes=msucaidb_g.uiTotalCh*sizeof(COMPLEX)/sizeof(uint8_t);
@@ -1853,12 +1900,13 @@ static void RD_Add_Ai_Cfg(
                 {
                     /* 找不到则增加一个瞬时值计算通道 */
                     /* Config Freq. channel before LGC channel. */
+                    assert((u_int)i < uiDspLgcCfgCapacity_g);
                     plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
                     plcfgSave[i].ucFiltNum=0xFF;
                     plcfgSave[i].fCoff=pch->phwai->fCoff;
 
                     paimod->iLgcNum++;
-                    assert(paimod->iLgcNum<=DSP_LGC_AI_CH);
+                    assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
                 }
 
                 /* i is position to save new channel. */
@@ -1877,6 +1925,7 @@ static void RD_Add_Ai_Cfg(
                 }
             }
 
+            assert((u_int)i < uiDspLgcCfgCapacity_g);
             plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
             plcfgSave[i].fCoff=pch->phwai->fCoff;
 
@@ -1890,18 +1939,19 @@ static void RD_Add_Ai_Cfg(
             if (i>=paimod->iLgcNum)
             {
                 paimod->iLgcNum++;
-                assert(paimod->iLgcNum<=DSP_LGC_AI_CH);
+                assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
             }
             break;
 
         case 0x18:
             i=	paimod->iLgcNum;		/* 新的计算配置 */
+            assert((u_int)i < uiDspLgcCfgCapacity_g);
             plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
             plcfgSave[i].fCoff=pch->phwai->fCoff;
 
             plcfgSave[i].ucFiltNum = 6;		/* 算法号为6 */
             paimod->iLgcNum++;
-            assert(paimod->iLgcNum <= DSP_LGC_AI_CH);
+            assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
 
             break;
 
@@ -1928,12 +1978,13 @@ static void RD_Add_Ai_Cfg(
                 if (i>=paimod->iLgcNum)
                 {
                     /* Config CALC channel before LGC channel. */
+                    assert((u_int)i < uiDspLgcCfgCapacity_g);
                     plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
                     plcfgSave[i].ucFiltNum=0xFF;
                     plcfgSave[i].fCoff=pch->phwai->fCoff;
 
                     paimod->iLgcNum++;
-                    assert(paimod->iLgcNum<=DSP_LGC_AI_CH);
+                    assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
                 }
                 else
                 {
@@ -1954,8 +2005,9 @@ static void RD_Add_Ai_Cfg(
                     }
                 }
 
+                assert((u_int)paimod->iCalcNum < uiDspCalcCfgCapacity_g);
                 pcalccfg=pccfgSave+paimod->iCalcNum++;
-                assert(paimod->iCalcNum<=DSP_CALC_AI_CH);
+                assert((u_int)paimod->iCalcNum <= uiDspCalcCfgCapacity_g);
 
                 pcalccfg->ucBgnLgcCh=i;
                 pcalccfg->ucChNum=1;
@@ -1994,16 +2046,18 @@ static void RD_Add_Ai_Cfg(
                     if (i>=paimod->iLgcNum)
                     {
                         /* Config CALC channel before LGC channel. */
+                        assert((u_int)i < uiDspLgcCfgCapacity_g);
                         plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
                         plcfgSave[i].ucFiltNum=0xFF;
                         plcfgSave[i].fCoff=pch->phwai->fCoff;
 
                         paimod->iLgcNum++;
-                        assert(paimod->iLgcNum<=DSP_LGC_AI_CH);
+                        assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
                     }
 
+                    assert((u_int)paimod->iCalcNum < uiDspCalcCfgCapacity_g);
                     pcalccfg=pccfgSave+paimod->iCalcNum++;
-                    assert(paimod->iCalcNum<=DSP_CALC_AI_CH);
+                    assert((u_int)paimod->iCalcNum <= uiDspCalcCfgCapacity_g);
 
                     pcalccfg->ucBgnLgcCh=i;
                     pcalccfg->ucChNum=1;
@@ -2020,8 +2074,9 @@ static void RD_Add_Ai_Cfg(
                 i=pcalccfg->ucBgnLgcCh;
 
                 /* Add M/A channel to the end of pccfgSave. */
+                assert((u_int)paimod->iCalcNum < uiDspCalcCfgCapacity_g);
                 pcalccfg=pccfgSave+paimod->iCalcNum++;
-                assert(paimod->iCalcNum<=DSP_CALC_AI_CH);
+                assert((u_int)paimod->iCalcNum <= uiDspCalcCfgCapacity_g);
 
                 pcalccfg->ucBgnLgcCh=i;
                 pcalccfg->ucChNum=1;
@@ -2053,11 +2108,13 @@ static void RD_Add_Dc_Ai_Cfg(RD_AI_MOD *paimod, RD_LGC_AI_CH *pch, DSP_LGC_DC_AI
     int i;
 
     i = paimod->iDcAiNum;  /* 新的计算配置 */
+    assert((u_int)i < uiDspDcCfgCapacity_g);
     plcfgSave[i].ucHwAddr = pch->phwai->p_part->aucHwAddr[0];
     plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
     plcfgSave[i].fCoff=pch->phwai->fCoff;
     plcfgSave[i].pCfg=pch;
     paimod->iDcAiNum++;
+    assert((u_int)paimod->iDcAiNum <= uiDspDcCfgCapacity_g);
 }
 
 /***********************************************************************
@@ -2265,7 +2322,7 @@ static void RD_Sort_Dsp_Cfg(
     uint32_t ul;
     uint32_t aulArithBit[DSP_LGC_AI_CH];
 
-    assert(paimod->iLgcNum && paimod->iLgcNum <= DSP_LGC_AI_CH);
+    assert(paimod->iLgcNum && (u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
     assert(pdspl_cfg && pdspc_cfg);
 
     /* Check if some channel refrenced by CALC but not configed. */
@@ -2918,8 +2975,8 @@ static void RD_Sort_Dsp_Msu_Cfg(
     int i;
     uint32_t aulArithBit[DSP_LGC_AI_CH];
 
-    assert(paimod->iLgcNum && paimod->iLgcNum <= DSP_LGC_AI_CH);
-    assert(paimod->iMsucNum&& paimod->iMsucNum <= DSP_MSU_AI_CH);
+    assert(paimod->iLgcNum && (u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
+    assert(paimod->iMsucNum && (u_int)paimod->iMsucNum <= uiDspMsuCfgCapacity_g);
     /* 结构都不为空 */
     assert(pdspl_cfg && pdspm_cfg);
 
@@ -3062,16 +3119,18 @@ static void RD_Add_Ai_Msu_Cfg(
         if (i >= paimod->iLgcNum)  /* 建立瞬时值计算算法 */
         {
             /* Config MSU channel before LGC channel. */
+            assert((u_int)i < uiDspLgcCfgCapacity_g);
             plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
             plcfgSave[i].ucFiltNum=0xFF; 				/* 瞬时值算法还没有确定下来 */
             plcfgSave[i].fCoff=pch->phwai->fCoff;
 
             paimod->iLgcNum++;
-            assert(paimod->iLgcNum <= DSP_LGC_AI_CH);
+            assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
         }
 
+        assert((u_int)paimod->iMsucNum < uiDspMsuCfgCapacity_g);
         pcalmcfg=pmcfgSave+paimod->iMsucNum++;
-        assert(paimod->iCalcNum <= DSP_MSU_AI_CH);
+        assert((u_int)paimod->iMsucNum <= uiDspMsuCfgCapacity_g);
 
         if(CountFlag == 0)
         {
@@ -3108,12 +3167,13 @@ static void RD_Add_Ai_Msu_Cfg(
         if (i >= paimod->iLgcNum)  /* 建立频率计算算法 */
         {
             /* Config MSU channel before LGC channel. */
+            assert((u_int)i < uiDspLgcCfgCapacity_g);
             plcfgSave[i].ucHdCh=pch->phwai->ucModCh;
             plcfgSave[i].ucFiltNum=1;
             plcfgSave[i].fCoff=pch->phwai->fCoff;
 
             paimod->iLgcNum++;
-            assert(paimod->iLgcNum <= DSP_LGC_AI_CH);
+            assert((u_int)paimod->iLgcNum <= uiDspLgcCfgCapacity_g);
         }
     }
     else

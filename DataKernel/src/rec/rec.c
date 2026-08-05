@@ -59,6 +59,207 @@ INCLUDES: rec.h
 #include "bspinterface.h"
 #include "OPT_Data.h"
 
+#if MEMORY_TRIM_ENABLED
+
+/* Recording is disabled in the destructive memory-trim profile.  Keep the
+ * public interface inert so existing configuration and logic code can run. */
+int iFgPgNum_g;
+int iRecFgNum_g;
+int iRecAiNum_g;
+int iRecDiNum_g;
+
+int nRecBufTaskID_g;
+int nRecFileTaskID_g;
+BOOL bRecBufTaskStartFlag_g = FALSE;
+BOOL bRecFileTaskStartFlag_g = FALSE;
+BOOL bRecModIsInit_g = FALSE;
+
+/* Non-recorded logic outputs use this shared history scratch area. */
+VALUE_TYPE gTmpRecbuf[MAX_REC_TEMP_BUFSIZE];
+
+void Init_Tmp_Recbuf(void)
+{
+    /* BSS startup already clears the shared scratch area. */
+}
+
+EP_STATUS RC_Cfg_Flag(uint8_t *pucCfg, uint32_t ulLen)
+{
+    (void)pucCfg;
+    (void)ulLen;
+    return EP_SUCCESS;
+}
+
+EP_STATUS RC_Cfg_Rec_AI(uint8_t *pucCfg, uint32_t ulLen)
+{
+    (void)pucCfg;
+    (void)ulLen;
+    return EP_SUCCESS;
+}
+
+EP_STATUS RC_Cfg_Rec_DI(uint8_t *pucCfg, uint32_t ulLen)
+{
+    (void)pucCfg;
+    (void)ulLen;
+    return EP_SUCCESS;
+}
+
+EP_STATUS RC_Initialize(void)
+{
+    return EP_SUCCESS;
+}
+
+EP_STATUS RC_After_Relay_Init(void)
+{
+    return EP_SUCCESS;
+}
+
+EP_STATUS SCI_Init_Add_New_Lubo_Signal(uint8_t *strID,
+                                      EP_ELEM_IO *pLuboSignal,
+                                      uint32_t ulScanTaskNo)
+{
+    (void)strID;
+    (void)pLuboSignal;
+    (void)ulScanTaskNo;
+    return EP_SUCCESS;
+}
+
+EP_STATUS SCI_Init_Add_New_Flag_Signal(uint8_t *strID,
+                                      EP_ELEM_IO *pFlagSignal,
+                                      uint32_t ulScanTaskNo)
+{
+    (void)strID;
+    (void)pFlagSignal;
+    (void)ulScanTaskNo;
+    return EP_SUCCESS;
+}
+
+void SCI_Set_Lubo_Start_Flag(SCI_LUBO_START_INFO_TYPE *pLuboStartInfo,
+                             uint32_t ulScnAiCnt)
+{
+    (void)pLuboStartInfo;
+    (void)ulScnAiCnt;
+}
+
+void SCI_Set_Lubo_Stop_Flag(uint32_t ulAiCnt)
+{
+    (void)ulAiCnt;
+}
+
+void RC_End_Wave(uint32_t ulAiCnt)
+{
+    (void)ulAiCnt;
+}
+
+void SCI_Process_Cur_Logrp_Period_Lubo(uint32_t ulScanTaskNo,
+                                      uint32_t ulScnAiCnt)
+{
+    (void)ulScanTaskNo;
+    (void)ulScnAiCnt;
+}
+
+void SCI_Process_Cur_Logrp_Period_Flagset_Record(uint32_t ulScanTaskNo,
+                                                 uint32_t ulScnAiCnt)
+{
+    (void)ulScanTaskNo;
+    (void)ulScnAiCnt;
+}
+
+const RC_FLAG_PAGE *RC_Get_Flag_Pg_Attr(int iIdx)
+{
+    (void)iIdx;
+    return NULL;
+}
+
+const RC_FLAG_CFG *RC_Get_Flag_Attr(int iIdx)
+{
+    (void)iIdx;
+    return NULL;
+}
+
+const RC_AI_CFG *RC_Get_Rec_AI_Attr(int iIdx)
+{
+    (void)iIdx;
+    return NULL;
+}
+
+const RC_DI_CFG *RC_Get_Rec_DI_Attr(int iIdx)
+{
+    (void)iIdx;
+    return NULL;
+}
+
+EP_STATUS RC_Start_Lubo_Sample(char *strRtLuboFileName, uint8_t *pucRtLuboSN)
+{
+    (void)strRtLuboFileName;
+    (void)pucRtLuboSN;
+    return EP_NOT_INIT;
+}
+
+BOOL GetRecBufTaskStatus(void)
+{
+    return FALSE;
+}
+
+BOOL GetRecFileTaskStatus(void)
+{
+    return FALSE;
+}
+
+BOOL GetRecWrSts(void)
+{
+    return FALSE;
+}
+
+BOOL GetEvtWrSts(void)
+{
+    return FALSE;
+}
+
+BOOL RC_Jg_Allot_Blk(void)
+{
+    return FALSE;
+}
+
+int creatInDataDisk(const char *name, int flag)
+{
+    return creat(name, flag);
+}
+
+int writeInDataDisk(int fd, char *buffer, size_t nbytes)
+{
+    return write(fd, buffer, nbytes);
+}
+
+STATUS GetDataDiskLeftSize(int *piSize)
+{
+    struct statvfs diskStats;
+    int diskFd;
+
+    if (piSize == NULL)
+        return ERROR;
+
+    diskFd = open(EP_DATA, O_RDONLY, 0);
+    if (diskFd == ERROR)
+        return ERROR;
+
+    if (fstatvfs(diskFd, &diskStats) != 0)
+    {
+        close(diskFd);
+        return ERROR;
+    }
+
+    *piSize = (int)(diskStats.f_bavail * diskStats.f_frsize);
+    close(diskFd);
+    return OK;
+}
+
+void RC_Test(uint32_t ulForWardTime)
+{
+    (void)ulForWardTime;
+}
+
+#else
+
 /* defines */
 
 #ifdef EXCITE_BUILD
@@ -6244,3 +6445,5 @@ void RC_Test(uint32_t ulForWardTime)
 
     return;
 }
+
+#endif /* MEMORY_TRIM_ENABLED */

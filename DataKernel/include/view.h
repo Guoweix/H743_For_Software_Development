@@ -42,7 +42,11 @@ extern "C" {
 
 /* defines */
 
+#if MEMORY_TRIM_ENABLED
+#define SZ_RUN_INFO_BUF 16
+#else
 #define SZ_RUN_INFO_BUF 256
+#endif
 /* #define SZ_VALID_INFO_BUF 512 */  /* 有效数据访问大小,必须比SZ_RUN_INFO_BUF小很多 */
 #define SZ_VALID_INFO_BUF (SZ_RUN_INFO_BUF/2)			/* DY 增大7/23/2007 */
 
@@ -132,7 +136,11 @@ typedef struct
     BOOL bStsIn;
     uint8_t ucType;
     uint8_t ucParmNum;
+#if MEMORY_TRIM_ENABLED
+    VI_EVT_PARM_CFG *aparmcfg;
+#else
     VI_EVT_PARM_CFG aparmcfg[MAX_EVT_PARM_NUM];
+#endif
 } VI_EVT_CFG;
 
 typedef union

@@ -48,6 +48,24 @@ uint32_t FileSynMemPartSize;  /* 内存大小 */
 static LIST mRecFileList;		/* record wave file list. */
 static LIST mEvtFileList;				/* event file list. */
 
+static FILENODE *FileSynAllocNode(void)
+{
+#if MEMORY_TRIM_ENABLED
+    return (FILENODE *)malloc(sizeof(FILENODE));
+#else
+    return (FILENODE *)memPartAlloc(FileSynMemPartId, sizeof(FILENODE));
+#endif
+}
+
+static void FileSynFreeNode(FILENODE *pFileNode)
+{
+#if MEMORY_TRIM_ENABLED
+    free(pFileNode);
+#else
+    memPartFree(FileSynMemPartId, (char *)pFileNode);
+#endif
+}
+
 /* local functions */
 
 /***********************************************************************
@@ -155,7 +173,7 @@ static uint16_t ReadRecFileDir(LIST *pList)
                     continue;
                 }
 
-                pFileNode = (FILENODE *)memPartAlloc(FileSynMemPartId, sizeof(FILENODE));		/* Request memory space. */
+                pFileNode = FileSynAllocNode();
                 assert(pFileNode);
 
                 if ((fp = open(TempFileName, O_RDONLY, 0))>0)
@@ -216,7 +234,7 @@ static uint16_t ReadRecFileDir(LIST *pList)
                     if (vxsts == OK)
                     {
                         lstDelete(pList, pDelNode);
-                        memPartFree(FileSynMemPartId, (char *)pDelNode);
+                        FileSynFreeNode((FILENODE *)pDelNode);
                     }
                 }
 
@@ -289,7 +307,7 @@ static uint16_t ReadEvtFileDir(LIST *pList)
                     continue;
                 }
 
-                pFileNode = (FILENODE *)memPartAlloc(FileSynMemPartId, sizeof(FILENODE));		/* Request memory space. */
+                pFileNode = FileSynAllocNode();
                 assert(pFileNode);
                 strcpy(pFileNode->ucFileName, pent->d_name);			/* File name. */
                 strcpy(pFileNode->ucFullFileName, TempFileName);		/* The full file name. */
@@ -321,7 +339,7 @@ static uint16_t ReadEvtFileDir(LIST *pList)
                     if (vxsts == OK)
                     {
                         lstDelete(pList, pDelNode);
-                        memPartFree(FileSynMemPartId, (char *)pDelNode);
+                        FileSynFreeNode((FILENODE *)pDelNode);
                     }
                 }
 
@@ -370,6 +388,11 @@ EP_STATUS FileSynInit(void)
     STATUS vxsts;
     uint16_t usCount = 0;
 
+#if MEMORY_TRIM_ENABLED
+    FileSynMemPartSize = 0U;
+    pFileSynMemSpace = NULL;
+    FileSynMemPartId = 0;
+#else
     /* 内存预分配 */
     FileSynMemPartSize = PART_RES_BYTE
                          +(sizeof(FILENODE)+RES_BYTE_PER_BLOCK)*(MAX_EVT_FILE_NUM+MAX_REC_FILE_NUM+RES_BLOCK_NUM);
@@ -385,7 +408,9 @@ EP_STATUS FileSynInit(void)
     {
         return EP_ERROR;
     }
+#endif
 
+#if !MEMORY_TRIM_ENABLED
     vxsts = semTake(semRecFileListWR_g, WAIT_FOREVER); 		/* Waiting for semaphore. */
     assert (vxsts == OK);
 
@@ -394,6 +419,7 @@ EP_STATUS FileSynInit(void)
 
     vxsts = semGive(semRecFileListWR_g);
     assert(vxsts == OK);
+#endif
 
     vxsts = semTake(semEvtFileListWR_g, WAIT_FOREVER); 		/* Waiting for semaphore. */
     assert(vxsts == OK);
@@ -635,7 +661,7 @@ STATUS FS_SearchInsertFile(
         return bSts;
     }
 
-    pFileNode = (FILENODE *)memPartAlloc(FileSynMemPartId, sizeof(FILENODE));		/* Request memory space. */
+    pFileNode = FileSynAllocNode();
 
     if (pFileNode == NULL)
     {
@@ -669,7 +695,7 @@ STATUS FS_SearchInsertFile(
                 if (vxsts == OK)
                 {
                     lstDelete(pList, pDelNode);
-                    memPartFree(FileSynMemPartId, (char *)pDelNode);
+                    FileSynFreeNode((FILENODE *)pDelNode);
                 }
                 else
                 {
@@ -742,7 +768,7 @@ ret:
     if (bSts != OK)
     {
         if (pFileNode)
-            memPartFree(FileSynMemPartId, (char *)pFileNode);
+            FileSynFreeNode(pFileNode);
     }
 
     if (ucFileType == REC_DIR)
@@ -791,7 +817,7 @@ STATUS FS_RemoveFile(const char *name, uint8_t ucFileType)
     if (SearchNodebyName(pList, name, &pFileNode))
     {
         lstDelete(pList, (NODE *)pFileNode);
-        memPartFree(FileSynMemPartId, (char *)pFileNode);
+        FileSynFreeNode(pFileNode);
         vxsts = remove(name);
     }
 

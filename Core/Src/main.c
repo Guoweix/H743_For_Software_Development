@@ -53,6 +53,7 @@
 void SystemClock_Config(void);
 static void MPU_Config(void);
 void MX_FREERTOS_Init(void);
+void vApplicationHeapInit(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -95,6 +96,9 @@ int main(void)
 
   /* Configure the system clock */
   SystemClock_Config();
+
+  /* Configure heap_5 after the final MPU/cache setup and before RTOS objects. */
+  vApplicationHeapInit();
 
   /* USER CODE BEGIN SysInit */
 

@@ -735,7 +735,11 @@ static EP_STATUS RD_Cfg_Resource(
 
     /* 3.36规约支持 */
     rdinfo_g.bSamePole=((pucCfg[4])&0x01) ? TRUE:FALSE;
+#if MEMORY_TRIM_ENABLED
+    rdinfo_g.bHdlBox=FALSE;
+#else
     rdinfo_g.bHdlBox=((pucCfg[4])&0x02) ? TRUE:FALSE;
+#endif
     rdinfo_g.bAssmDev_9_1=((pucCfg[4])&0x04) ? TRUE : FALSE;
     rdinfo_g.bAssmDev_xn=((pucCfg[4])&0x08) ? TRUE : FALSE;
     rdinfo_g.bVirtBox=((pucCfg[4])&0x10) ? TRUE : FALSE;
@@ -963,6 +967,13 @@ static EP_STATUS RD_Cfg_Resource(
     {
         g_RdBufCyc = RD_BUF_CYC;
     }
+
+#if MEMORY_TRIM_ENABLED
+    if (g_RdBufCyc > (RD_BUF_CYC / 4U))
+    {
+        g_RdBufCyc = RD_BUF_CYC / 4U;
+    }
+#endif
 
     puc=pucCfg+8;
     for (p_part=apartinf_g; p_part<apartinf_g+rdinfo_g.unPartNum; p_part++)
@@ -6996,4 +7007,3 @@ BOOL SetDiFltTime(void *pSrc, uint32_t ulFltTm)
 
     return TRUE;
 }
-

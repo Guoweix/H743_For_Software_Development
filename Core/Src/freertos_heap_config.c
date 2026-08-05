@@ -1,20 +1,54 @@
 /*
  * freertos_heap_config.c
  *
- * 1. 将 FreeRTOS 的 ucHeap 放置到 AXI SRAM (0x24000000, 512KB 区域)
+ * 1. 使用 heap_5 管理 AXI 和 DTCM/D2/D3 的剩余空间
  * 2. 提供 malloc/free/calloc/realloc 的 --wrap 包装，统一走 pvPortMalloc
  */
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include <stdint.h>
 #include <string.h>
 #include <errno.h>
 
-/* ========================================================================
- *  1. ucHeap 放置到 .freertos_heap section (链接到 RAM @ 0x24000000)
- * ======================================================================== */
-uint8_t ucHeap[configTOTAL_HEAP_SIZE]
-    __attribute__((section(".freertos_heap"), aligned(8)));
+extern uint8_t __freertos_heap_dtcm_start;
+extern uint8_t __freertos_heap_dtcm_end;
+extern uint8_t __freertos_heap_axi_start;
+extern uint8_t __freertos_heap_axi_end;
+extern uint8_t __freertos_heap_ram2_start;
+extern uint8_t __freertos_heap_ram2_end;
+extern uint8_t __freertos_heap_ram3_start;
+extern uint8_t __freertos_heap_ram3_end;
+
+static size_t heap_region_size(const uint8_t *start, const uint8_t *end)
+{
+    return (size_t)((uintptr_t)end - (uintptr_t)start);
+}
+
+void vApplicationHeapInit(void)
+{
+#if MEMORY_TRIM_ENABLED
+    HeapRegion_t regions[] = {
+        { &__freertos_heap_dtcm_start,
+          heap_region_size(&__freertos_heap_dtcm_start, &__freertos_heap_dtcm_end) },
+        { &__freertos_heap_axi_start,
+          heap_region_size(&__freertos_heap_axi_start, &__freertos_heap_axi_end) },
+        { &__freertos_heap_ram2_start,
+          heap_region_size(&__freertos_heap_ram2_start, &__freertos_heap_ram2_end) },
+        { &__freertos_heap_ram3_start,
+          heap_region_size(&__freertos_heap_ram3_start, &__freertos_heap_ram3_end) },
+        { NULL, 0U }
+    };
+#else
+    HeapRegion_t regions[] = {
+        { &__freertos_heap_axi_start,
+          heap_region_size(&__freertos_heap_axi_start, &__freertos_heap_axi_end) },
+        { NULL, 0U }
+    };
+#endif
+
+    vPortDefineHeapRegions(regions);
+}
 
 /* ========================================================================
  *  2. --wrap 包装: 劫持 newlib 的 malloc/free/calloc/realloc
@@ -24,11 +58,43 @@ uint8_t ucHeap[configTOTAL_HEAP_SIZE]
  *     如果需要调原始 malloc，调用 __real_malloc() (我们不需要)
  * ======================================================================== */
 
-/* 原始 newlib 函数声明 (由链接器 --wrap 自动提供，我们不使用) */
-extern void *__real_malloc(size_t size);
-extern void  __real_free(void *ptr);
-extern void *__real_calloc(size_t nmemb, size_t size);
-extern void *__real_realloc(void *ptr, size_t size);
+typedef struct __attribute__((aligned(portBYTE_ALIGNMENT))) {
+    size_t size;
+    uint32_t magic;
+} wrapped_alloc_header_t;
+
+#define WRAPPED_ALLOC_MAGIC UINT32_C(0x46525448)
+
+static void *wrapped_alloc(size_t size, BaseType_t clear)
+{
+    wrapped_alloc_header_t *header;
+
+    if (size == 0U)
+        return NULL;
+
+    if (size > (SIZE_MAX - sizeof(*header))) {
+        configASSERT(0);
+        return NULL;
+    }
+
+    header = pvPortMalloc(sizeof(*header) + size);
+    if (header == NULL) {
+        configASSERT(header != NULL);
+        return NULL;
+    }
+
+    header->size = size;
+    header->magic = WRAPPED_ALLOC_MAGIC;
+    if (clear)
+        memset(header + 1, 0, size);
+
+    return header + 1;
+}
+
+static wrapped_alloc_header_t *wrapped_header(void *ptr)
+{
+    return ((wrapped_alloc_header_t *)ptr) - 1;
+}
 
 /* Non-NULL token for zero-sized calloc requests; never pass it to heap_4. */
 static uint8_t zero_size_calloc_token
@@ -36,7 +102,7 @@ static uint8_t zero_size_calloc_token
 
 void *__wrap_malloc(size_t size)
 {
-    return pvPortMalloc(size);
+    return wrapped_alloc(size, pdFALSE);
 }
 
 void __wrap_free(void *ptr)
@@ -45,47 +111,83 @@ void __wrap_free(void *ptr)
         return;
     }
 
-    vPortFree(ptr);
+    wrapped_alloc_header_t *header = wrapped_header(ptr);
+    if (header->magic != WRAPPED_ALLOC_MAGIC) {
+        configASSERT(header->magic == WRAPPED_ALLOC_MAGIC);
+        return;
+    }
+
+    header->magic = 0U;
+    vPortFree(header);
 }
 
 void *__wrap_calloc(size_t nmemb, size_t size)
 {
+    if ((size != 0U) && (nmemb > (SIZE_MAX / size))) {
+        configASSERT(0);
+        return NULL;
+    }
+
     size_t total = nmemb * size;
     if (total == 0) {
         return &zero_size_calloc_token;
     }
 
-    void *p = pvPortMalloc(total);
-    if (p != NULL) {
-        memset(p, 0, total);
-    }
-    return p;
+    return wrapped_alloc(total, pdTRUE);
 }
 
-/*
- * realloc 包装:
- * heap_4 没有原生 realloc，这里用 malloc+copy+free 模拟
- * 注意: 无法知道旧 block 的精确大小，只能拷贝 newSize 字节
- *       (如果旧 block 比 newSize 小，可能多拷贝，但不会越界到其他 block，
- *        因为 heap_4 内部 block 头记录了大小，这里保守拷贝 newSize)
- */
 void *__wrap_realloc(void *ptr, size_t size)
 {
+    wrapped_alloc_header_t *old_header;
+    size_t copy_size;
+    void *new_ptr;
+
     if ((ptr == NULL) || (ptr == &zero_size_calloc_token)) {
-        return pvPortMalloc(size);
+        return wrapped_alloc(size, pdFALSE);
     }
     if (size == 0) {
-        vPortFree(ptr);
+        __wrap_free(ptr);
         return NULL;
     }
 
-    void *new_ptr = pvPortMalloc(size);
-    if (new_ptr != NULL) {
-        /* 保守拷贝: 最多拷贝 size 字节
-         * 如果原 block 比 size 小，我们多拷了一些 heap 元数据字节，
-         * 但 memcpy 不会崩溃，只是多拷了 padding 区域的无意义数据 */
-        memcpy(new_ptr, ptr, size);
-        vPortFree(ptr);
+    old_header = wrapped_header(ptr);
+    if (old_header->magic != WRAPPED_ALLOC_MAGIC) {
+        configASSERT(old_header->magic == WRAPPED_ALLOC_MAGIC);
+        return NULL;
     }
+
+    new_ptr = wrapped_alloc(size, pdFALSE);
+    if (new_ptr == NULL)
+        return NULL;
+
+    copy_size = old_header->size < size ? old_header->size : size;
+    memcpy(new_ptr, ptr, copy_size);
+    __wrap_free(ptr);
     return new_ptr;
+}
+
+struct _reent;
+
+void *__wrap__malloc_r(struct _reent *reent, size_t size)
+{
+    (void)reent;
+    return __wrap_malloc(size);
+}
+
+void __wrap__free_r(struct _reent *reent, void *ptr)
+{
+    (void)reent;
+    __wrap_free(ptr);
+}
+
+void *__wrap__calloc_r(struct _reent *reent, size_t nmemb, size_t size)
+{
+    (void)reent;
+    return __wrap_calloc(nmemb, size);
+}
+
+void *__wrap__realloc_r(struct _reent *reent, void *ptr, size_t size)
+{
+    (void)reent;
+    return __wrap_realloc(ptr, size);
 }

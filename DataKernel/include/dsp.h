@@ -103,7 +103,11 @@ extern "C" {
 #define INVALID_ANA_CHN_NO 254  /* 无效通道号, 悬空或没有配置 */
 
 /* 循环队列长度, 过程层接收缓冲和中断缓冲一致 */
+#if MEMORY_TRIM_ENABLED
+#define MAXQSIZESAMPDATA 119
+#else
 #define MAXQSIZESAMPDATA 239
+#endif
 
 /* typedefs */
 typedef struct					/* 计算结构 */

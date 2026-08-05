@@ -36,6 +36,9 @@
 #include "GO_Interface.h"
 #include "Smv_Go_CommStat_File.h"
 #include "intLib.h"
+#include "memory_profile.h"
+
+#if !MEMORY_TRIM_ENABLED
 
 /* globals */
 extern uint16_t usMinInterval;  /* 扫描任务最小间隔点数 */
@@ -3108,3 +3111,97 @@ BOOL ReadSubDaValueBySubMapData(void *pSubMapData, GOOSE_DA_VALUE *Da_Val, int *
 
     return FALSE;
 }
+
+#else
+
+void HDL_Set_DO(void *pvDoCh, BOOL bClose)
+{
+    (void)pvDoCh;
+    (void)bClose;
+}
+
+BOOL HDL_Get_DI_Many(void *pvDiCh, uint32_t *ulChgNextCnt, uint16_t *pQuality,
+                     BOOL *pbFilterSts)
+{
+    (void)pvDiCh;
+    if (ulChgNextCnt != NULL)
+        *ulChgNextCnt = 0U;
+    if (pQuality != NULL)
+        *pQuality = 0U;
+    if (pbFilterSts != NULL)
+        *pbFilterSts = FALSE;
+    return FALSE;
+}
+
+void HDL_Refresh_DI(void *pvAiMod)
+{
+    (void)pvAiMod;
+}
+
+void HDL_Read_AI_Data(uint32_t ulSmplClk)
+{
+    (void)ulSmplClk;
+}
+
+BOOL HDL_Data_Is_Valid(uint32_t ulScanTaskNo, uint32_t ulGrpScanDriveInterval)
+{
+    (void)ulScanTaskNo;
+    (void)ulGrpScanDriveInterval;
+    return FALSE;
+}
+
+BOOL HDL_DataPubIsChgAndSave(void)
+{
+    return FALSE;
+}
+
+BOOL Get_Goose_SubNum_and_NetNum(int *SubNum, int *MaxNetNum)
+{
+    if (SubNum != NULL)
+        *SubNum = 0;
+    if (MaxNetNum != NULL)
+        *MaxNetNum = 0;
+    return TRUE;
+}
+
+BOOL Get_Goose_Comm_Status(int SubNo, int NetNo)
+{
+    (void)SubNo;
+    (void)NetNo;
+    return FALSE;
+}
+
+BOOL Get_Goose_Sub_Net_Cfg(int SubNo, int NetNo)
+{
+    (void)SubNo;
+    (void)NetNo;
+    return FALSE;
+}
+
+EP_STATUS HDL_Get_Vt_DI_Term_Cfg(HDL_TOTAL_VT_DI_TERM_CFG **ppRtTotalCfgAddr)
+{
+    if (ppRtTotalCfgAddr != NULL)
+        *ppRtTotalCfgAddr = NULL;
+    return EP_ERROR;
+}
+
+EP_STATUS HDL_Get_Vt_DI_Term_Sts(HDL_TOTAL_VT_DI_TERM_STS *pRtTotalSts)
+{
+    (void)pRtTotalSts;
+    return EP_ERROR;
+}
+
+void HDL_Set_LineFilt(void)
+{
+}
+
+void HDL_Change_LineFilt(void)
+{
+}
+
+void HDL_SetGooseDiNeedRefresh(BOOL bStatus)
+{
+    (void)bStatus;
+}
+
+#endif

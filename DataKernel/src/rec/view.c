@@ -150,6 +150,9 @@ static VI_MEA_DI_DB **appmdidbTsk_g[MAX_SUB_LGC_NUM];
 static VI_MEA_DO_CFG *pmdocfg_g;
 static VI_MEA_DO_DB * pmdodb_g;
 static VI_EVT_CFG *pevtcfg_g;
+#if MEMORY_TRIM_ENABLED
+static VI_EVT_PARM_CFG emptyEvtParmCfg_g;
+#endif
 
 static VI_POCLEAR_INFO poclearinfo_g;
 VI_TDSWITCH_INFO TdSwitch_g;
@@ -549,6 +552,16 @@ EP_STATUS VI_Cfg_Event(
         pevtcfg->ucParmNum=*puc++;
         assert(pevtcfg->ucParmNum<=MAX_EVT_PARM_NUM);
 
+#if MEMORY_TRIM_ENABLED
+        pevtcfg->aparmcfg=&emptyEvtParmCfg_g;
+        if (pevtcfg->ucParmNum != 0U)
+        {
+            pevtcfg->aparmcfg=calloc(pevtcfg->ucParmNum, sizeof(*pevtcfg->aparmcfg));
+            if (pevtcfg->aparmcfg == NULL)
+                return EP_BUF_ERR;
+        }
+#endif
+
         for (pparmcfg=pevtcfg->aparmcfg;
                 pparmcfg<pevtcfg->aparmcfg+pevtcfg->ucParmNum; pparmcfg++)
         {
@@ -589,6 +602,9 @@ EP_STATUS VI_Cfg_Alarm(
     VI_EVT_PARM_CFG *pparmcfg;
     int iItemCfgLen;
     int iAlarmNum;
+#if MEMORY_TRIM_ENABLED
+    VI_EVT_CFG *pevtcfgNew;
+#endif
 
     puc=pucCfg;
 
@@ -598,9 +614,19 @@ EP_STATUS VI_Cfg_Alarm(
 
     puc+=6;
 
+#if MEMORY_TRIM_ENABLED
+    pevtcfgNew=calloc(iEvtNum_g+iAlarmNum, sizeof(*pevtcfgNew));
+    if (pevtcfgNew == NULL)
+        return EP_BUF_ERR;
+
+    memcpy(pevtcfgNew, pevtcfg_g, iEvtNum_g*sizeof(*pevtcfgNew));
+    free(pevtcfg_g);
+    pevtcfg_g=pevtcfgNew;
+#else
     if ((pevtcfg_g=realloc(pevtcfg_g,
                            (iEvtNum_g+iAlarmNum)*sizeof(*pevtcfg_g)))==NULL)
         return EP_BUF_ERR;
+#endif
 
     memset(pevtcfg_g+iEvtNum_g, 0, iAlarmNum*sizeof(*pevtcfg_g));
 
@@ -652,6 +678,16 @@ EP_STATUS VI_Cfg_Alarm(
 
         pevtcfg->ucParmNum=*puc++;
         assert(pevtcfg->ucParmNum<=MAX_EVT_PARM_NUM);
+
+#if MEMORY_TRIM_ENABLED
+        pevtcfg->aparmcfg=&emptyEvtParmCfg_g;
+        if (pevtcfg->ucParmNum != 0U)
+        {
+            pevtcfg->aparmcfg=calloc(pevtcfg->ucParmNum, sizeof(*pevtcfg->aparmcfg));
+            if (pevtcfg->aparmcfg == NULL)
+                return EP_BUF_ERR;
+        }
+#endif
 
         for (pparmcfg=pevtcfg->aparmcfg;
                 pparmcfg<pevtcfg->aparmcfg+pevtcfg->ucParmNum; pparmcfg++)

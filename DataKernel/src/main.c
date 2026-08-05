@@ -135,8 +135,10 @@ extern uint32_t ulExtAccessCounter_g;
 extern BOOL bDspTaskStartFlag_g;
 /* If the sampling task based on photoelectron current transition have been created. */
 extern BOOL bExtRecvTaskStartFlag_g;
+#if !MEMORY_TRIM_ENABLED
 extern BOOL bRecBufTaskStartFlag_g;
 extern BOOL bRecFileTaskStartFlag_g;
+#endif
 extern BOOL bLogWriteTaskStartFlag_g;
 extern BOOL bEvtMakeRtpTaskStartFlag_g;
 extern int consoleFd;
@@ -203,8 +205,10 @@ int idleIntervaOrin = 0;  /* 原�?�统计间�?? */
 /* global functions */
 
 /* 看门狗�?�理相关代码 */
+#if !MEMORY_TRIM_ENABLED
 extern BOOL GetRecBufTaskStatus();			/* 录波缓冲任务运�?��?�测函�? */
 extern BOOL GetRecFileTaskStatus();					/* 录波文件任务运�?��?�测函�? */
+#endif
 extern BOOL GetLogTaskStatus();						/* 日志记录任务运�?��?�测函�? */
 extern BOOL GetEvtMakeRptTaskStatus();					/* 事件报告任务运�?��?�测函�? */
 extern BOOL RE_Get_Relay_Task_Run_State(uint8_t *pnRelayTaskNo, uint8_t *pnTskSts);
@@ -942,11 +946,13 @@ int Init_Task(int arg1, int arg2, int arg3, int arg4, int arg5,
     //if (!EP_IS_BOOT_SEL())		/* �??能在非调试态挂接异常�?�理 */
     //    Exc_SysregExcHandle();
 
+#if !MEMORY_TRIM_ENABLED
     {
         /*在扫描逻辑图前，先初�?�化录波共用的临时缓冲区*/
         extern void Init_Tmp_Recbuf();
         Init_Tmp_Recbuf();
     }
+#endif
 
     if (SC_Init_Func_Cfg(EP_LGC_CFG_FILE) != EP_SUCCESS)
     {
@@ -1261,6 +1267,7 @@ int Init_Task(int arg1, int arg2, int arg3, int arg4, int arg5,
     }
     AddRunTimeTag("VI_Initialize");
 
+#if !MEMORY_TRIM_ENABLED
     if (RC_After_Relay_Init() != EP_SUCCESS)
     {
         uiInitErrFlag_g |= INIT_RC_ERR;
@@ -1275,6 +1282,7 @@ int Init_Task(int arg1, int arg2, int arg3, int arg4, int arg5,
                        "Fault recorder error\n", 0, 0);
         }
     }
+#endif
 
     /* 初�?�化日志功能 */
     CPU_DetailOpr_Log_Init();
@@ -1790,8 +1798,10 @@ BOOL EP_GetLockSts(void)
 */
 void EP_Before_Lgc_Run(void)
 {
+#if !MEMORY_TRIM_ENABLED
     if (RC_Initialize() != EP_SUCCESS)
         uiInitErrFlag_g |= INIT_RC_ERR;
+#endif
 
 #ifdef EXCITE_BUILD		/* 励�?�平�?? */
     if (AO_CfgInitFinish() != EP_SUCCESS)	/* AO初�?�化 */
@@ -2149,6 +2159,7 @@ void EP_Hw_Watch_Dog_Handle(void)
             }
         }
 
+#if !MEMORY_TRIM_ENABLED
         /* 录波缓冲任务检�?? */
         if (bRecBufTaskStartFlag_g && (!GetRecBufTaskStatus()))
         {
@@ -2196,6 +2207,7 @@ void EP_Hw_Watch_Dog_Handle(void)
                 TM_To_Dttm(ulWdgResetTime, &EP_dtNewWdRebootTime_g);
             }
         }
+#endif
 
         for (ptNode=(TTaskWatchDog *)lstFirst(&m_WatchDogTaskList_g); ptNode != NULL;
                 ptNode=(TTaskWatchDog *)lstNext((NODE*)ptNode))

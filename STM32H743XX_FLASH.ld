@@ -188,14 +188,13 @@ SECTIONS
     . = ALIGN(8);
   } >DTCMRAM
 
-  /* ---- RAM (AXI SRAM 512KB): FreeRTOS heap + main .bss ---- */
+  /* Keep 8KB at the top of DTCM for MSP/exception stacking. */
+  __freertos_heap_dtcm_start = ALIGN(ADDR(._user_heap_stack) + SIZEOF(._user_heap_stack), 8);
+  __freertos_heap_dtcm_end = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM) - 0x2000;
+  ASSERT(__freertos_heap_dtcm_start < __freertos_heap_dtcm_end,
+         "DTCMRAM overflow: no space left for the trimmed FreeRTOS heap")
 
-  .freertos_heap (NOLOAD) :
-  {
-    . = ALIGN(8);
-    *(.freertos_heap)
-    . = ALIGN(8);
-  } >RAM
+  /* ---- RAM (AXI SRAM 512KB): main .bss followed by one contiguous heap ---- */
 
   .bss (NOLOAD) : ALIGN(4)
   {
@@ -211,6 +210,19 @@ SECTIONS
     _ebss = .;
     __bss_end__ = _ebss;
   } >RAM
+
+  /* The AXI heap consumes every aligned byte after BSS.  Keeping this as one
+     output section avoids a second heap_5 region at the top of AXI SRAM. */
+  .freertos_heap (NOLOAD) :
+  {
+    . = ALIGN(8);
+    __freertos_heap_axi_start = .;
+    . = ORIGIN(RAM) + LENGTH(RAM);
+    __freertos_heap_axi_end = .;
+  } >RAM
+
+  ASSERT(__freertos_heap_axi_start + 0x1000 <= __freertos_heap_axi_end,
+         "RAM overflow: less than 4KB remains for the AXI FreeRTOS heap")
 
   PROVIDE( __non_tls_bss_start = ADDR(.bss) );
   PROVIDE( __bss_start = __tbss_start );
@@ -252,6 +264,11 @@ SECTIONS
   ASSERT(__bss_ram2_start >= __lwip_heap_end,
          "RAM_D2 overlap: application BSS overlaps the lwIP heap")
 
+  __freertos_heap_ram2_start = ALIGN(__bss_ram2_end, 8);
+  __freertos_heap_ram2_end = ORIGIN(RAM_D2) + LENGTH(RAM_D2);
+  ASSERT(__freertos_heap_ram2_start < __freertos_heap_ram2_end,
+         "RAM_D2 overflow: no tail space left for the FreeRTOS heap")
+
   /* ---- RAM_D3 (64KB): more large BSS items ---- */
 
   .bss_ram3 (NOLOAD) : ALIGN(4)
@@ -261,6 +278,11 @@ SECTIONS
     . = ALIGN(4);
     __bss_ram3_end = .;
   } >RAM_D3
+
+  __freertos_heap_ram3_start = ALIGN(__bss_ram3_end, 8);
+  __freertos_heap_ram3_end = ORIGIN(RAM_D3) + LENGTH(RAM_D3);
+  ASSERT(__freertos_heap_ram3_start < __freertos_heap_ram3_end,
+         "RAM_D3 overflow: no tail space left for the FreeRTOS heap")
 
   /* ---- Discard ---- */
 

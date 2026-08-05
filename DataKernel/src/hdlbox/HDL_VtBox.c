@@ -34,6 +34,9 @@
 #include  "errtest.h"
 #include "GO_Interface.h"
 #include "EdpVer.h"
+#include "memory_profile.h"
+
+#if !MEMORY_TRIM_ENABLED
 
 int iHdlDiNum_g=0;
 int iHdlDoNum_g=0;
@@ -512,3 +515,75 @@ void HDL_ShowChnAttr(void)
         }
     }
 }
+
+#else
+
+int iHdlDiNum_g = 0;
+int iHdlDoNum_g = 0;
+BOOL bHdlBoxIsInit_g = FALSE;
+
+EP_STATUS Init_Hdl_Box(u_int uiSmplRate, u_int uiSysFreq,
+                       void *pvAiMod, u_int uiLgcCh, DSP_LGC_AI_CFG *plgccfg,
+                       u_int uiCalcCfg, DSP_CALC_AI_CFG *pcalccfg)
+{
+    (void)uiSmplRate;
+    (void)uiSysFreq;
+    (void)pvAiMod;
+    (void)uiLgcCh;
+    (void)plgccfg;
+    (void)uiCalcCfg;
+    (void)pcalccfg;
+    return EP_SUCCESS;
+}
+
+EP_STATUS HDL_AOCfgInitFinish(void)
+{
+    return EP_SUCCESS;
+}
+
+EP_STATUS HDL_IO_Initialize(void)
+{
+    return EP_SUCCESS;
+}
+
+void *HDL_Init_DI(int iModAddr, u_int uiCh, uint32_t ulFilt,
+                  BOOL bInvalidDftVal, uint8_t ucDIRefreshRate, BOOL *bpPended)
+{
+    (void)iModAddr;
+    (void)uiCh;
+    (void)ulFilt;
+    (void)bInvalidDftVal;
+    (void)ucDIRefreshRate;
+    if (bpPended != NULL)
+        *bpPended = FALSE;
+    return NULL;
+}
+
+void *HDL_Init_DO(int iModAddr, u_int uiCh)
+{
+    (void)iModAddr;
+    (void)uiCh;
+    return NULL;
+}
+
+int16_t HDL_CfgLinkofDo(void *pvDoCh)
+{
+    (void)pvDoCh;
+    return -1;
+}
+
+EP_STATUS HDL_InitAOCfg(int iAOCfgNum)
+{
+    (void)iAOCfgNum;
+    return EP_SUCCESS;
+}
+
+EP_STATUS HDL_Init_Mid_Src_AO(int iSrcType, u_int uiCh, void *pElemIOSrc)
+{
+    (void)iSrcType;
+    (void)uiCh;
+    (void)pElemIOSrc;
+    return EP_ERROR;
+}
+
+#endif

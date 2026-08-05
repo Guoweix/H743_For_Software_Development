@@ -905,7 +905,7 @@ float *RD_AI_Dat_P(
                 paimod->pbAiValidDbWork=paimod->pbAiValidDbBgn;
                 paimod->pfDcWork=paimod->pfDcDbBgn;
 
-                if(paimod==&aimodDsp_g)
+                if(!MEMORY_TRIM_ENABLED && paimod==&aimodDsp_g)
                 {
                     for(k=0; k<2; k++)
                     {
@@ -927,7 +927,7 @@ float *RD_AI_Dat_P(
                 paimod->pbAiValidDbWork=paimod->pbAiValidDbWork+aivaliddb_g.uiTotalCh;
                 paimod->pfDcWork = (float *)((uint8_t *)paimod->pfDcWork+lgcaidb_g.uiChBytes);
 
-                if(paimod==&aimodDsp_g)
+                if(!MEMORY_TRIM_ENABLED && paimod==&aimodDsp_g)
                 {
                     for(k=0; k<2; k++)
                     {
@@ -949,7 +949,7 @@ float *RD_AI_Dat_P(
             paimod->ulHeadClk=ulSmplClk; 			/* 当前处理的同步计数 */
             paimod->ulNextCnt++; 					/* 表示下一个同步点 */
 
-            if(paimod==&aimodDsp_g)
+            if(!MEMORY_TRIM_ENABLED && paimod==&aimodDsp_g)
             {
                 for(k=0; k<2; k++)
                 {
@@ -1024,7 +1024,7 @@ float *RD_AI_Dat_P(
                     paimod->pbAiValidDbWork=paimod->pbAiValidDbBgn;
                     paimod->pfDcWork=paimod->pfDcDbBgn;
 
-                    if(paimod==&aimodDsp_g)
+                    if(!MEMORY_TRIM_ENABLED && paimod==&aimodDsp_g)
                     {
                         for(k=0; k<2; k++)
                         {
@@ -1048,7 +1048,7 @@ float *RD_AI_Dat_P(
                     paimod->pbAiValidDbWork=paimod->pbAiValidDbWork+aivaliddb_g.uiTotalCh;
                     paimod->pfDcWork = (float *)((uint8_t *)paimod->pfDcWork+lgcaidb_g.uiChBytes);
 
-                    if(paimod==&aimodDsp_g)
+                    if(!MEMORY_TRIM_ENABLED && paimod==&aimodDsp_g)
                     {
                         for(k=0; k<2; k++)
                         {
@@ -1080,7 +1080,7 @@ float *RD_AI_Dat_P(
 
                 paimod->ulNextCnt++;
 
-                if(paimod==&aimodDsp_g)
+                if(!MEMORY_TRIM_ENABLED && paimod==&aimodDsp_g)
                 {
                     for(k=0; k<2; k++)
                     {
@@ -1229,40 +1229,43 @@ float *RD_AI_Dat_P(
             aimodDsp_g.pbAiValidDbWork=aimodDsp_g.pbAiValidDbBgn;
             *aimodDsp_g.pbAiValidDbWork=TRUE;
 
-            for(k=0; k<2; k++)
+            if (!MEMORY_TRIM_ENABLED)
             {
-                /*2006-2-12，只有当主机箱采样到达时，才进行光纵如下赋通道无效操作  */
-                pOptAiMod=aimodOpt_g+k;
-                iLockKey=intLock();        /*保持数据完整性  */
-                pOptAiMod->ulNextCnt=1;
-                pOptAiMod->ulHeadClk=ulSmplClk;
-                pOptAiMod->pfWork=pOptAiMod->pfDbBgn;
-                pOptAiMod->pxWork=pOptAiMod->pxDbBgn;
-                pOptAiMod->pbAiValidDbWork=pOptAiMod->pbAiValidDbBgn;
-                pOptAiMod->pOptChStsDbWork=pOptAiMod->pOptChStsDbBgn;
-                intUnlock(iLockKey);
-
-                pbWrAiValidDbWork = pOptAiMod->pbAiValidDbWork+MAX_OPS_DELAY_NUM*aivaliddb_g.uiTotalCh;
-                if (pbWrAiValidDbWork >= pOptAiMod->pbAiValidDbEnd)
+                for(k=0; k<2; k++)
                 {
-                    pbWrAiValidDbWork = pbWrAiValidDbWork - aivaliddb_g.ulBufLen;
+                    /*2006-2-12，只有当主机箱采样到达时，才进行光纵如下赋通道无效操作  */
+                    pOptAiMod=aimodOpt_g+k;
+                    iLockKey=intLock();        /*保持数据完整性  */
+                    pOptAiMod->ulNextCnt=1;
+                    pOptAiMod->ulHeadClk=ulSmplClk;
+                    pOptAiMod->pfWork=pOptAiMod->pfDbBgn;
+                    pOptAiMod->pxWork=pOptAiMod->pxDbBgn;
+                    pOptAiMod->pbAiValidDbWork=pOptAiMod->pbAiValidDbBgn;
+                    pOptAiMod->pOptChStsDbWork=pOptAiMod->pOptChStsDbBgn;
+                    intUnlock(iLockKey);
+
+                    pbWrAiValidDbWork = pOptAiMod->pbAiValidDbWork+MAX_OPS_DELAY_NUM*aivaliddb_g.uiTotalCh;
+                    if (pbWrAiValidDbWork >= pOptAiMod->pbAiValidDbEnd)
+                    {
+                        pbWrAiValidDbWork = pbWrAiValidDbWork - aivaliddb_g.ulBufLen;
+                    }
+
+                    pWrOptChStsDbWork = pOptAiMod->pOptChStsDbWork+MAX_OPS_DELAY_NUM*optstsdb_g.uiTotalCh;
+                    if (pWrOptChStsDbWork >= pOptAiMod->pOptChStsDbEnd)
+                    {
+                        pWrOptChStsDbWork = pWrOptChStsDbWork-optstsdb_g.ulBufLen;
+                    }
+
+                    *pbWrAiValidDbWork=FALSE;
+                    pWrOptChStsDbWork->lTsse=0x7fffffff;
+                    pWrOptChStsDbWork->bValid=FALSE;   /*通道采样同步无效  */
+                    pWrOptChStsDbWork->bComValid=FALSE;   /*通道通信无效 2006-7-28日张云修改 */
+
+                    pWrOptChStsDbWork->bComStable=FALSE;   /* 通讯稳定与否 */
+                    pWrOptChStsDbWork->bDataIsCredible=FALSE;   /* 数据可信与否 2009-3-9 ZY */
+                    pWrOptChStsDbWork->iRcvSndDiffChgTime=0; /*通道收发时间差是否发生变化  2009-2-13日ZY  */
+                    pOptAiMod->ulOptRefreshedCnt=0;
                 }
-
-                pWrOptChStsDbWork = pOptAiMod->pOptChStsDbWork+MAX_OPS_DELAY_NUM*optstsdb_g.uiTotalCh;
-                if (pWrOptChStsDbWork >= pOptAiMod->pOptChStsDbEnd)
-                {
-                    pWrOptChStsDbWork = pWrOptChStsDbWork-optstsdb_g.ulBufLen;
-                }
-
-                *pbWrAiValidDbWork=FALSE;
-                pWrOptChStsDbWork->lTsse=0x7fffffff;
-                pWrOptChStsDbWork->bValid=FALSE;   /*通道采样同步无效  */
-                pWrOptChStsDbWork->bComValid=FALSE;   /*通道通信无效 2006-7-28日张云修改 */
-
-                pWrOptChStsDbWork->bComStable=FALSE;   /* 通讯稳定与否 */
-                pWrOptChStsDbWork->bDataIsCredible=FALSE;   /* 数据可信与否 2009-3-9 ZY */
-                pWrOptChStsDbWork->iRcvSndDiffChgTime=0; /*通道收发时间差是否发生变化  2009-2-13日ZY  */
-                pOptAiMod->ulOptRefreshedCnt=0;
 
             }
 
@@ -4472,4 +4475,3 @@ BOOL RD_Get_Src_DI(void *pSrc)
         return SIO_Get_DI(pdich, &ulChgTime, &utChgtm);
     }
 }
-

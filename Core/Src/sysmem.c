@@ -24,6 +24,7 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stddef.h>
+#include "memory_profile.h"
 
 /**
  * Pointer to the current high watermark of the heap usage
@@ -54,10 +55,15 @@ static uint8_t *__sbrk_heap_end = NULL;
 void *_sbrk(ptrdiff_t incr)
 {
   extern uint8_t _end; /* Symbol defined in the linker script */
+#if MEMORY_TRIM_ENABLED
+  extern uint8_t __freertos_heap_dtcm_start;
+  const uint8_t *max_heap = &__freertos_heap_dtcm_start;
+#else
   extern uint8_t _estack; /* Symbol defined in the linker script */
   extern uint32_t _Min_Stack_Size; /* Symbol defined in the linker script */
   const uint32_t stack_limit = (uint32_t)&_estack - (uint32_t)&_Min_Stack_Size;
   const uint8_t *max_heap = (uint8_t *)stack_limit;
+#endif
   uint8_t *prev_heap_end;
 
   /* Initialize heap end at first call */
